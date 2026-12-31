@@ -103,4 +103,30 @@ git worktree add -q "$W2" -b "factory/$J2"
 "$BIN" gate "$J2" > /dev/null || fail "gate failed against a master-based repo"
 ok "gate honours a non-main base branch"
 
+# The board serves the dashboard and the job files, and nothing else.
+cd "$R"
+PORT=$(python3 -c "import socket;s=socket.socket();s.bind(('127.0.0.1',0));print(s.getsockname()[1]);s.close()")
+"$BIN" board --port "$PORT" > /dev/null 2>&1 &
+BOARD=$!
+trap 'kill $BOARD 2>/dev/null; rm -rf "$TMP"' EXIT
+for _ in $(seq 1 200); do
+  curl -sf -o /dev/null "http://127.0.0.1:$PORT/api/jobs" 2>/dev/null && break
+done
+curl -s "http://127.0.0.1:$PORT/" | grep -q '<title>factory</title>' \
+  || fail "board did not serve the dashboard"
+curl -s "http://127.0.0.1:$PORT/api/jobs" | grep -q "$JOB" \
+  || fail "board did not list the job"
+curl -s "http://127.0.0.1:$PORT/api/jobs" | grep -q 'VERDICT: FAIL' \
+  || fail "board did not send the verdict heads"
+ok "board serves the dashboard and the jobs api"
+
+code=$(curl -s -o /dev/null -w '%{http_code}' \
+  "http://127.0.0.1:$PORT/api/file?job=$JOB&path=../../../../../../etc/passwd")
+[ "$code" = "403" ] || fail "board allowed a path traversal (got $code)"
+code=$(curl -s -o /dev/null -w '%{http_code}' \
+  "http://127.0.0.1:$PORT/api/file?job=$JOB&path=job.json")
+[ "$code" = "404" ] || fail "board served a non-markdown file (got $code)"
+ok "board refuses traversal and non-markdown paths"
+kill $BOARD 2>/dev/null
+
 echo "all good"

@@ -1,0 +1,281 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>factory</title>
+<style>
+:root {
+  --bg: #f6f7f9; --surface: #fff; --border: #dfe3e8; --text: #1b1f24;
+  --muted: #6b7682; --accent: #5b4bd6;
+  --pass: #1a7f4b; --pass-bg: #e6f4ec;
+  --fail: #b3261e; --fail-bg: #fbeae9;
+  --warn: #8a5a00; --warn-bg: #fdf1dc;
+  --idle: #6b7682; --idle-bg: #eceff2;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #14171a; --surface: #1d2126; --border: #2e343b; --text: #e6e9ec;
+    --muted: #97a2ad; --accent: #a99cf5;
+    --pass: #6ed49a; --pass-bg: #16301f;
+    --fail: #f2928b; --fail-bg: #3a1c1a;
+    --warn: #e9bd6b; --warn-bg: #352713;
+    --idle: #97a2ad; --idle-bg: #262c33;
+  }
+}
+* { box-sizing: border-box; }
+body {
+  margin: 0; background: var(--bg); color: var(--text);
+  font: 14px/1.5 ui-sans-serif, -apple-system, "Segoe UI", system-ui, sans-serif;
+}
+header {
+  display: flex; align-items: baseline; gap: 12px; flex-wrap: wrap;
+  padding: 14px 20px; border-bottom: 1px solid var(--border);
+  background: var(--surface); position: sticky; top: 0; z-index: 5;
+}
+h1 { font-size: 15px; margin: 0; letter-spacing: .02em; }
+h1 b { color: var(--accent); }
+.meta { color: var(--muted); font-size: 12px; }
+.dot { width: 7px; height: 7px; border-radius: 50%; background: var(--pass);
+       display: inline-block; margin-right: 5px; }
+.dot.stale { background: var(--fail); }
+
+main { padding: 16px 20px 40px; }
+.lanes { display: flex; gap: 12px; align-items: flex-start; overflow-x: auto;
+         padding-bottom: 8px; }
+.lane { flex: 0 0 210px; min-width: 210px; }
+.lane > h2 {
+  font-size: 11px; text-transform: uppercase; letter-spacing: .07em;
+  color: var(--muted); margin: 0 0 8px 2px; font-weight: 600;
+}
+.lane > h2 span { color: var(--text); }
+.lane.attention > h2 { color: var(--warn); }
+
+.card {
+  background: var(--surface); border: 1px solid var(--border);
+  border-radius: 8px; padding: 10px; margin-bottom: 8px; cursor: pointer;
+  text-align: left; width: 100%; font: inherit; color: inherit;
+  display: block;
+}
+.card:hover { border-color: var(--accent); }
+.card.sel { border-color: var(--accent); box-shadow: 0 0 0 2px var(--accent) inset; }
+.card .id { font-weight: 600; font-size: 13px; word-break: break-word; }
+.card .sub { color: var(--muted); font-size: 11px; margin-top: 3px;
+             display: flex; gap: 8px; flex-wrap: wrap; }
+.chips { display: flex; gap: 4px; flex-wrap: wrap; margin-top: 7px; }
+.chip {
+  font-size: 10px; padding: 1px 6px; border-radius: 999px;
+  background: var(--idle-bg); color: var(--idle); white-space: nowrap;
+}
+.chip.pass { background: var(--pass-bg); color: var(--pass); }
+.chip.fail { background: var(--fail-bg); color: var(--fail); }
+.chip.warn { background: var(--warn-bg); color: var(--warn); }
+.risk-high { color: var(--fail); font-weight: 600; }
+.risk-medium { color: var(--warn); }
+
+.empty { color: var(--muted); font-size: 12px; padding: 18px 2px; }
+
+#detail {
+  margin-top: 18px; background: var(--surface); border: 1px solid var(--border);
+  border-radius: 10px; overflow: hidden;
+}
+#detail header {
+  position: static; border-bottom: 1px solid var(--border);
+  padding: 10px 14px; gap: 8px;
+}
+.tabs { display: flex; gap: 4px; flex-wrap: wrap; padding: 8px 10px;
+        border-bottom: 1px solid var(--border); }
+.tab { font-size: 11px; padding: 3px 9px; border-radius: 6px; cursor: pointer;
+       border: 1px solid transparent; background: none; color: var(--muted);
+       font-family: inherit; }
+.tab:hover { color: var(--text); }
+.tab.on { background: var(--idle-bg); color: var(--text); border-color: var(--border); }
+#body { padding: 14px 18px; max-height: 60vh; overflow: auto; }
+#body h1, #body h2, #body h3 { font-size: 14px; margin: 16px 0 6px; }
+#body h1:first-child, #body h2:first-child { margin-top: 0; }
+#body pre { background: var(--bg); border: 1px solid var(--border);
+            border-radius: 6px; padding: 10px; overflow-x: auto; font-size: 12px; }
+#body code { background: var(--bg); padding: 1px 4px; border-radius: 4px;
+             font-size: 12px; }
+#body pre code { background: none; padding: 0; }
+#body ul { padding-left: 18px; }
+#body .verdict { display: inline-block; font-weight: 700; font-size: 12px;
+                 padding: 2px 8px; border-radius: 6px; margin-bottom: 10px; }
+.close { margin-left: auto; background: none; border: 1px solid var(--border);
+         color: var(--muted); border-radius: 6px; cursor: pointer;
+         padding: 2px 8px; font: inherit; font-size: 12px; }
+@media (max-width: 640px) {
+  .lanes { display: block; }
+  .lane { width: 100%; min-width: 0; margin-bottom: 14px; }
+}
+</style>
+</head>
+<body>
+<header>
+  <h1><b>factory</b> board</h1>
+  <span class="meta" id="counts"></span>
+  <span class="meta" style="margin-left:auto"><i class="dot" id="dot"></i><span id="pulse">connecting…</span></span>
+</header>
+
+<main>
+  <div class="lanes" id="lanes"></div>
+  <section id="detail" hidden>
+    <header>
+      <strong id="d-title"></strong>
+      <span class="meta" id="d-sub"></span>
+      <button class="close" id="d-close">close</button>
+    </header>
+    <div class="tabs" id="d-tabs"></div>
+    <div id="body"></div>
+  </section>
+</main>
+
+<script>
+const LANES = [
+  ["intake", "intake"], ["spec", "spec"], ["build", "build"],
+  ["gate", "gate"], ["review", "review"], ["approve", "approve"],
+  ["needs-human", "needs you"], ["done", "done"], ["rejected", "rejected"],
+];
+let sel = null, selFile = null, jobs = [];
+
+const esc = s => s.replace(/[&<>"]/g, c => (
+  { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+
+// Enough markdown for what the agents write. Not a parser.
+function md(src) {
+  const out = [];
+  let inCode = false, inList = false;
+  for (const raw of src.split("\n")) {
+    const line = raw.replace(/\s+$/, "");
+    if (line.startsWith("```")) {
+      if (inList) { out.push("</ul>"); inList = false; }
+      out.push(inCode ? "</code></pre>" : "<pre><code>");
+      inCode = !inCode;
+      continue;
+    }
+    if (inCode) { out.push(esc(raw) + "\n"); continue; }
+    const inline = t => esc(t)
+      .replace(/`([^`]+)`/g, "<code>$1</code>")
+      .replace(/\*\*([^*]+)\*\*/g, "<strong>$1</strong>")
+      .replace(/\[([^\]]+)\]\(([^)]+)\)/g, '<a href="$2" target="_blank" rel="noreferrer">$1</a>');
+    const h = line.match(/^(#{1,4})\s+(.*)$/);
+    const li = line.match(/^[-*]\s+(.*)$/);
+    if (li) {
+      if (!inList) { out.push("<ul>"); inList = true; }
+      out.push("<li>" + inline(li[1]) + "</li>");
+      continue;
+    }
+    if (inList) { out.push("</ul>"); inList = false; }
+    if (h) out.push(`<h${h[1].length + 1}>${inline(h[2])}</h${h[1].length + 1}>`);
+    else if (line.trim() === "") out.push("");
+    else out.push("<p>" + inline(line) + "</p>");
+  }
+  if (inList) out.push("</ul>");
+  if (inCode) out.push("</code></pre>");
+  return out.join("\n");
+}
+
+const verdictClass = head => {
+  if (!head) return "";
+  if (/PASS|APPROVE|ACCEPT/.test(head)) return "pass";
+  if (/FAIL|CHANGES|REJECT/.test(head)) return "fail";
+  if (/ESCALATE|NEEDS-INFO/.test(head)) return "warn";
+  return "";
+};
+
+function chipsFor(job) {
+  const round = job.round || 0;
+  const want = [["checks.md", "gate"], ["review-code.md", "code"],
+                ["review-ui.md", "ui"], ["review-security.md", "security"]];
+  const chips = [];
+  for (const [file, label] of want) {
+    if (label === "ui" && !(job.surfaces || []).includes("ui")) continue;
+    if (label === "security" && !(job.surfaces || []).includes("security")) continue;
+    const path = `round-${round}/${file}`;
+    const head = (job.heads || {})[path];
+    chips.push(`<span class="chip ${verdictClass(head)}">${label}</span>`);
+  }
+  const dec = (job.heads || {})["decision.md"];
+  if (dec) chips.push(`<span class="chip ${verdictClass(dec)}">${esc(dec.split(/\s/)[0])}</span>`);
+  return chips.join("");
+}
+
+function render() {
+  const lanes = document.getElementById("lanes");
+  lanes.innerHTML = LANES.map(([status, label]) => {
+    const mine = jobs.filter(j => j.status === status);
+    const cards = mine.map(j => `
+      <button class="card ${sel === j.id ? "sel" : ""}" data-id="${esc(j.id)}">
+        <span class="id">${esc(j.id)}</span>
+        <span class="sub">
+          ${j.issue ? `<span>#${j.issue}</span>` : ""}
+          ${j.pr ? `<span>PR #${j.pr}</span>` : ""}
+          ${j.round ? `<span>round ${j.round}</span>` : ""}
+          ${j.risk ? `<span class="risk-${esc(j.risk)}">${esc(j.risk)}</span>` : ""}
+        </span>
+        <span class="chips">${chipsFor(j)}</span>
+      </button>`).join("");
+    return `<div class="lane ${status === "needs-human" ? "attention" : ""}">
+      <h2>${label} <span>${mine.length || ""}</span></h2>
+      ${cards || '<div class="empty">—</div>'}
+    </div>`;
+  }).join("");
+
+  const needs = jobs.filter(j => j.status === "needs-human").length;
+  const live = jobs.filter(j => !["done", "rejected", "needs-human"].includes(j.status)).length;
+  document.getElementById("counts").textContent =
+    jobs.length ? `${jobs.length} jobs · ${live} running · ${needs} need you` : "no jobs yet";
+
+  lanes.querySelectorAll(".card").forEach(el =>
+    el.onclick = () => { sel = el.dataset.id; selFile = null; render(); loadFile(); });
+
+  const job = jobs.find(j => j.id === sel);
+  const detail = document.getElementById("detail");
+  if (!job) { detail.hidden = true; return; }
+  detail.hidden = false;
+  document.getElementById("d-title").textContent = job.id;
+  document.getElementById("d-sub").textContent =
+    [job.status, job.branch, (job.surfaces || []).join("+")].filter(Boolean).join(" · ");
+  const files = job.files || [];
+  if (!selFile && files.length) selFile = files.includes("spec.md") ? "spec.md" : files[0];
+  document.getElementById("d-tabs").innerHTML = files.length
+    ? files.map(f => `<button class="tab ${f === selFile ? "on" : ""}" data-f="${esc(f)}">${esc(f)}</button>`).join("")
+    : '<span class="meta">no files written yet</span>';
+  document.querySelectorAll(".tab").forEach(el =>
+    el.onclick = () => { selFile = el.dataset.f; render(); loadFile(); });
+}
+
+async function loadFile() {
+  const body = document.getElementById("body");
+  if (!sel || !selFile) { body.innerHTML = ""; return; }
+  try {
+    const r = await fetch(`/api/file?job=${encodeURIComponent(sel)}&path=${encodeURIComponent(selFile)}`);
+    const text = await r.text();
+    const first = text.trim().split("\n")[0];
+    const cls = verdictClass(first);
+    const head = cls ? `<div class="verdict chip ${cls}">${esc(first)}</div>` : "";
+    body.innerHTML = head + md(cls ? text.trim().split("\n").slice(1).join("\n") : text);
+  } catch {
+    body.innerHTML = '<p class="meta">could not read that file</p>';
+  }
+}
+
+async function poll() {
+  const dot = document.getElementById("dot"), pulse = document.getElementById("pulse");
+  try {
+    const r = await fetch("/api/jobs");
+    jobs = await r.json();
+    dot.classList.remove("stale");
+    pulse.textContent = "live · " + new Date().toLocaleTimeString();
+    render();
+  } catch {
+    dot.classList.add("stale");
+    pulse.textContent = "server stopped";
+  }
+}
+document.getElementById("d-close").onclick = () => { sel = null; render(); };
+poll();
+setInterval(poll, 2000);
+</script>
+</body>
+</html>

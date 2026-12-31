@@ -299,6 +299,90 @@ def cmd_status(args):
         print("  ".join(c.ljust(w[i]) for i, c in enumerate(r)).rstrip())
 
 
+def cmd_board(args):
+    """Serve the dashboard against this repo's jobs. Localhost only."""
+    import http.server
+    import urllib.parse
+
+    root = repo_root()
+    jobs_dir = root / "factory" / "jobs"
+    page = Path(__file__).resolve().parent.parent / "dashboard.html"
+    if not page.exists():
+        fail(f"dashboard.html is missing from the plugin at {page}")
+
+    def jobs_payload():
+        out = []
+        if jobs_dir.is_dir():
+            for d in sorted(jobs_dir.iterdir()):
+                jf = d / "job.json"
+                if not jf.exists():
+                    continue
+                try:
+                    job = json.loads(jf.read_text())
+                except json.JSONDecodeError:
+                    continue
+                files = sorted(f.relative_to(d) for f in d.rglob("*.md"))
+                job["files"] = [str(f) for f in files]
+                # The first line of every file an agent writes is its verdict.
+                # Sending them here saves the board a fetch per chip.
+                heads = {}
+                for f in files:
+                    try:
+                        first = (d / f).read_text().lstrip().split("\n", 1)[0]
+                    except OSError:
+                        continue
+                    heads[str(f)] = first[:40]
+                job["heads"] = heads
+                out.append(job)
+        return out
+
+    class Handler(http.server.BaseHTTPRequestHandler):
+        def log_message(self, *a):
+            pass  # the board polls; a request log would bury the useful output
+
+        def send(self, code, body, ctype):
+            body = body.encode() if isinstance(body, str) else body
+            self.send_response(code)
+            self.send_header("Content-Type", ctype)
+            self.send_header("Content-Length", str(len(body)))
+            self.end_headers()
+            self.wfile.write(body)
+
+        def do_GET(self):
+            u = urllib.parse.urlparse(self.path)
+            if u.path in ("/", "/index.html", "/dashboard.html"):
+                return self.send(200, page.read_text(), "text/html; charset=utf-8")
+            if u.path == "/api/jobs":
+                return self.send(200, json.dumps(jobs_payload()),
+                                 "application/json")
+            if u.path == "/api/file":
+                q = urllib.parse.parse_qs(u.query)
+                job = (q.get("job") or [""])[0]
+                rel = (q.get("path") or [""])[0]
+                # The query string is attacker-reachable the moment this port
+                # is open. Resolve, then prove the result is still inside the
+                # job folder before reading anything.
+                try:
+                    target = (jobs_dir / job / rel).resolve()
+                    target.relative_to(jobs_dir.resolve())
+                except (ValueError, OSError):
+                    return self.send(403, "outside the job folder",
+                                     "text/plain")
+                if not target.is_file() or target.suffix != ".md":
+                    return self.send(404, "not found", "text/plain")
+                return self.send(200, target.read_text(),
+                                 "text/plain; charset=utf-8")
+            self.send(404, "not found", "text/plain")
+
+    srv = http.server.HTTPServer(("127.0.0.1", args.port), Handler)
+    print(f"  board  http://127.0.0.1:{args.port}  (ctrl-c to stop)")
+    print(f"  jobs   {jobs_dir}")
+    try:
+        srv.serve_forever()
+    except KeyboardInterrupt:
+        print("\n  stopped")
+
+
 def main():
     p = argparse.ArgumentParser(prog="factory", description=__doc__)
     sub = p.add_subparsers(dest="cmd", required=True)
@@ -322,6 +406,10 @@ def main():
     g.set_defaults(fn=cmd_gate)
 
     sub.add_parser("status", help="show the board").set_defaults(fn=cmd_status)
+
+    b = sub.add_parser("board", help="serve the visual board on localhost")
+    b.add_argument("--port", type=int, default=8777)
+    b.set_defaults(fn=cmd_board)
 
     args = p.parse_args()
     args.fn(args)

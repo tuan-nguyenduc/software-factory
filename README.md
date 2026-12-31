@@ -63,8 +63,25 @@ issue labeled `factory`
 |---|---|
 | `/factory run` | drain the queue, resume anything unfinished |
 | `/factory run <n>` | one issue now |
-| `/factory status` | the board |
+| `/factory status` | the board as a table |
 | `/factory <anything>` | talk to it: ask, give feedback, file an issue |
+
+### The board
+
+```sh
+cd <the repo>
+~/personal/software-factory/bin/factory board   # http://127.0.0.1:8777
+```
+
+Jobs as cards across the pipeline, a gate and review chip per round, and the
+ones waiting on you called out. Click a card to read what each agent wrote.
+It polls every two seconds, so leave it open while jobs run. `factory status`
+prints the same thing as a table if you would rather not leave the terminal.
+
+The page is served from the plugin, not copied into the repo, so it cannot go
+stale and your repos stay clean. The server binds localhost, serves only
+markdown from under `factory/jobs/`, and refuses anything that resolves
+outside it.
 
 `bin/factory` holds the bookkeeping and nothing else — onboarding, the job
 state machine, the gate. It refuses a status move that would strand a job, and
