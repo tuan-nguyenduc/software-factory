@@ -10,4 +10,4 @@ permissions:
 
 jobs:
   audit:
-    uses: tuan-nguyenduc/factory/.github/workflows/audit.yml@main
+    uses: tuan-nguyenduc/software-factory/.github/workflows/audit.yml@main

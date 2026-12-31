@@ -14,7 +14,7 @@ concurrency:
 
 jobs:
   ci:
-    uses: tuan-nguyenduc/factory/.github/workflows/go-ci.yml@main
+    uses: tuan-nguyenduc/software-factory/.github/workflows/go-ci.yml@main
     # Add macos-latest here once the tool does anything platform-specific.
     with:
       os: '["ubuntu-latest"]'

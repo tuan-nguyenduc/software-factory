@@ -1,7 +1,7 @@
 # Reusable CI for a Go project. Callers:
 #   jobs:
 #     ci:
-#       uses: tuan-nguyenduc/factory/.github/workflows/go-ci.yml@main
+#       uses: tuan-nguyenduc/software-factory/.github/workflows/go-ci.yml@main
 #
 # Actions are pinned to a commit, not a tag: a tag can be moved to point at
 # different code. Pins live here only, so bumping them is one PR, not one per

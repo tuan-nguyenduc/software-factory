@@ -1,7 +1,7 @@
 # Reusable CI for an Astro site. Callers:
 #   jobs:
 #     ci:
-#       uses: tuan-nguyenduc/factory/.github/workflows/astro-ci.yml@main
+#       uses: tuan-nguyenduc/software-factory/.github/workflows/astro-ci.yml@main
 #       with:
 #         links: true
 #         lighthouse: true

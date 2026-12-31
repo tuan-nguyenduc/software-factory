@@ -1,7 +1,7 @@
 # Reusable audit for any repo, whatever the stack. Callers:
 #   jobs:
 #     audit:
-#       uses: tuan-nguyenduc/factory/.github/workflows/audit.yml@main
+#       uses: tuan-nguyenduc/software-factory/.github/workflows/audit.yml@main
 name: audit
 
 on:

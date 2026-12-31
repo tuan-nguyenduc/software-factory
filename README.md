@@ -17,7 +17,7 @@ something worth gating on in the first place.
 Once, on this machine:
 
 ```sh
-claude plugin marketplace add tuan-nguyenduc/factory
+claude plugin marketplace add tuan-nguyenduc/software-factory
 claude plugin install factory@tuan-nguyenduc
 ```
 
@@ -92,7 +92,7 @@ workflows in `.github/workflows/` mean an action pin is bumped once, here:
 ```yaml
 jobs:
   ci:
-    uses: tuan-nguyenduc/factory/.github/workflows/go-ci.yml@main
+    uses: tuan-nguyenduc/software-factory/.github/workflows/go-ci.yml@main
 ```
 
 | Workflow | Jobs |

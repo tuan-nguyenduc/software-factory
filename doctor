@@ -36,7 +36,7 @@ for r in "${repos[@]}"; do
     # different code. Our own reusable workflows are exempt by convention.
     unpinned=$(grep -rhoE 'uses:[[:space:]]*[^ ]+' "$wf" 2>/dev/null \
       | sed -E 's/.*uses:[[:space:]]*//' \
-      | grep -v '^\./' | grep -v "^$OWNER/factory/" \
+      | grep -v '^\./' | grep -v "^$OWNER/software-factory/" \
       | grep -vE '@[0-9a-f]{40}$' | sort -u)
     [ -n "$unpinned" ] && while read -r u; do
       say "unpinned action" "$u"
@@ -48,7 +48,7 @@ for r in "${repos[@]}"; do
     [ "$checkouts" -gt "$guarded" ] && \
       say "token on disk" "$((checkouts - guarded)) of $checkouts checkouts lack persist-credentials: false"
 
-    grep -rq "$OWNER/factory/.github/workflows" "$wf" 2>/dev/null \
+    grep -rq "$OWNER/software-factory/.github/workflows" "$wf" 2>/dev/null \
       || say "own CI copy" "does not call the factory's reusable workflows"
   fi
 

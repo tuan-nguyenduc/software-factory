@@ -8,7 +8,7 @@
 #         contents: write      # create the release, upload archives
 #         id-token: write      # sign the provenance attestation
 #         attestations: write
-#       uses: tuan-nguyenduc/factory/.github/workflows/go-release.yml@main
+#       uses: tuan-nguyenduc/software-factory/.github/workflows/go-release.yml@main
 name: go-release
 
 on:
