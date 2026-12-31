@@ -31,6 +31,9 @@ TRANSITIONS = {
 
 DEFAULT_CONFIG = {
     "label": "factory",
+    # The branch jobs branch from and are diffed against. `init` detects it;
+    # not every repo calls it main.
+    "base": "main",
     "concurrency": 1,
     "max_rounds": 3,
     # The builder may not touch these. Tests it is supposed to satisfy, CI it
@@ -101,8 +104,9 @@ def cmd_init(args):
     if cfg.exists():
         print(f"  keep  {cfg.relative_to(root)} (already there)")
     else:
-        cfg.write_text(json.dumps(DEFAULT_CONFIG, indent=2) + "\n")
-        print(f"  add   {cfg.relative_to(root)}")
+        conf = {**DEFAULT_CONFIG, "base": detect_base(root)}
+        cfg.write_text(json.dumps(conf, indent=2) + "\n")
+        print(f"  add   {cfg.relative_to(root)}  (base branch: {conf['base']})")
 
     checks = fdir / "checks.sh"
     if checks.exists():
@@ -157,6 +161,17 @@ def guess_checks(root):
     else:
         body.append('echo "factory: fill in this repo\'s checks" >&2; exit 1')
     return "\n".join(body) + "\n"
+
+
+def detect_base(root):
+    """The repo's default branch: what origin points at, else what we are on."""
+    ref = subprocess.run(["git", "symbolic-ref", "--short", "refs/remotes/origin/HEAD"],
+                         cwd=root, capture_output=True, text=True)
+    if ref.returncode == 0 and "/" in ref.stdout:
+        return ref.stdout.strip().split("/", 1)[1]
+    cur = subprocess.run(["git", "branch", "--show-current"],
+                         cwd=root, capture_output=True, text=True)
+    return cur.stdout.strip() or "main"
 
 
 def cmd_new(args):
@@ -225,7 +240,8 @@ def cmd_gate(args):
 
     # A change that edits its own tests, or the CI that runs them, cannot be
     # judged by them. That is a gate failure, not a review comment.
-    base = subprocess.run(["git", "merge-base", "HEAD", args.base],
+    base_branch = args.base or cfg.get("base", "main")
+    base = subprocess.run(["git", "merge-base", "HEAD", base_branch],
                           cwd=wt, capture_output=True, text=True)
     touched = []
     if base.returncode == 0:
@@ -301,7 +317,8 @@ def main():
 
     g = sub.add_parser("gate", help="run checks.sh in the job's worktree")
     g.add_argument("job_id")
-    g.add_argument("--base", default="main")
+    g.add_argument("--base", default=None,
+                   help="override the base branch from config.json")
     g.set_defaults(fn=cmd_gate)
 
     sub.add_parser("status", help="show the board").set_defaults(fn=cmd_status)

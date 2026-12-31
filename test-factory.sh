@@ -82,4 +82,25 @@ grep -q 'npm run validate' factory/checks.sh || fail "init missed the validate s
 grep -q 'npm run test' factory/checks.sh && fail "init invented a script that does not exist"
 ok "init guesses npm checks from package.json"
 
+# A repo whose default branch is not `main` must still gate correctly.
+M="$TMP/master-repo"; mkdir -p "$M"; cd "$M"; git init -q -b master
+printf 'build:\n\ttrue\ntest:\n\ttrue\nlint:\n\ttrue\n' > Makefile
+printf 'module example.com/m\n\ngo 1.27\n' > go.mod
+echo x > README.md; git add -A; git commit -q -m init
+"$BIN" init > /dev/null 2>&1
+python3 -c "
+import json; c=json.load(open('factory/config.json'))
+assert c['base']=='master', c['base']
+" || fail "init did not detect the master branch"
+
+J2=$("$BIN" new 1 on-master)
+W2="$TMP/wt2"
+git worktree add -q "$W2" -b "factory/$J2"
+"$BIN" set "$J2" status=spec > /dev/null
+"$BIN" set "$J2" status=build > /dev/null
+"$BIN" set "$J2" worktree="$W2" status=gate round=1 > /dev/null
+( cd "$W2" && echo "// x" >> go.mod && git add -A && git commit -q -m c )
+"$BIN" gate "$J2" > /dev/null || fail "gate failed against a master-based repo"
+ok "gate honours a non-main base branch"
+
 echo "all good"
