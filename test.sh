@@ -90,4 +90,7 @@ ok "doctor reports drift"
 "$FACTORY/doctor" "$TMP/go-cli" > /dev/null || fail "doctor errored on a scaffolded repo"
 ok "doctor runs clean on a scaffolded repo"
 
-echo "all good"
+echo
+echo "--- pipeline ---"
+"$FACTORY/test-factory.sh"
+

@@ -1,0 +1,13 @@
+{
+  "name": "tuan-nguyenduc",
+  "owner": {
+    "name": "Tuan Nguyen Duc"
+  },
+  "plugins": [
+    {
+      "name": "factory",
+      "source": "./",
+      "description": "An issue-driven pipeline that specs, builds, gates, reviews and ships a change as a pull request."
+    }
+  ]
+}

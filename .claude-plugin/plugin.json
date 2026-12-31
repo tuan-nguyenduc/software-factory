@@ -1,0 +1,11 @@
+{
+  "$schema": "https://anthropic.com/claude-code/plugin.schema.json",
+  "name": "factory",
+  "version": "0.1.0",
+  "description": "An issue-driven pipeline that specs, builds, gates, reviews and ships a change as a pull request.",
+  "author": {
+    "name": "Tuan Nguyen Duc",
+    "email": "tuannguyenduc.work@gmail.com"
+  },
+  "skills": ["./skills/factory"]
+}

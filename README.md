@@ -1,73 +1,109 @@
 # factory
 
-Golden paths for my personal projects. One repo, three commands: start a new
-repo on the path, bring an old one onto it, and find out which ones have
-wandered off.
+Two layers of the same idea: how code gets built and shipped across my personal
+projects.
 
-It has to be its own repository, because its main job — reusable workflows —
-only works as `uses: tuan-nguyenduc/factory/.github/workflows/x.yml@main`. A
-folder on disk cannot be called by anything.
+**The pipeline** — a Claude Code plugin. Label a GitHub issue `factory`, run
+`/factory run`, and agents decide whether it is worth building, spec it, build
+it on its own branch, gate it on the repo's real checks, review it, and open a
+pull request. Small reversible changes merge themselves; anything else is
+handed to me with the reason written down.
+
+**The scaffolding** — templates, a baseline and reusable CI, so a repo has
+something worth gating on in the first place.
+
+## Install the pipeline
+
+Once, on this machine:
 
 ```sh
-gh repo create tuan-nguyenduc/factory --source=. --public --push
+claude plugin marketplace add tuan-nguyenduc/factory
+claude plugin install factory@tuan-nguyenduc
 ```
 
-Public is the simple option: nothing here is secret, and a private repo would
-need Actions access opened to each caller.
-
-## The three commands
+Then in each repo that should have it:
 
 ```sh
-./new go-cli mytool        # new repo, scaffolded and committed
-./adopt ~/personal/kvx     # existing repo, baseline added on a branch
-./doctor                   # audit every repo next to the factory
+/factory init
 ```
 
-`doctor` reads only. `adopt` never overwrites a file that already exists, works
-on a branch, refuses a dirty tree, and is safe to re-run. `new` prints the
-`gh repo create` line rather than running it — creating a GitHub repo stays a
-decision, not a side effect.
+That writes `factory/config.json` and `factory/checks.sh`, ignores the job
+folders, and creates the `factory` label. **Read the generated `checks.sh`** —
+it is guessed from the Makefile or package.json and is usually close, not
+right. A gate that cannot fail is worse than no gate.
 
-## What a repo gets
+The agents live in the plugin, not in the repo, so every project stays on one
+copy and nothing has to be synced.
 
-**Baseline** (`baseline/`) — stack-agnostic, so this part works on any repo in
-any language: `.editorconfig`, Dependabot for Actions, and an `audit` workflow
-(zizmor + dependency review).
+## The loop
 
-**Templates** (`templates/`) — whole-repo starts, for the two stacks I actually
-use:
+```
+issue labeled `factory`
+        │
+        ▼
+   intake ──── REJECT / NEEDS-INFO ──► comment on the issue, stop
+        │ ACCEPT  (+ risk, + surfaces)
+        ▼
+ spec-writer ──► spec.md
+        ▼
+   builder ───► branch, commits, draft PR            ◄──┐
+        ▼                                               │
+   gate (checks.sh + protected paths) ── FAIL ──────────┤
+        ▼ PASS                                          │
+  reviewers in parallel ── any CHANGES ─────────────────┘
+   code always · ui if `ui` · security if `security`
+        ▼ all PASS                          (max_rounds, then a human)
+   approver ── ESCALATE ──► PR ready, labeled needs-human
+        │ APPROVE
+        ▼
+   gh pr merge
+```
 
-| Template | What you get |
+| Command | |
 |---|---|
-| `go-cli` | stdlib CLI with `-version`, tests, Makefile, golangci, goreleaser, CI + release |
-| `astro-site` | Astro site, `astro check` in the build, html-validate, CI |
+| `/factory run` | drain the queue, resume anything unfinished |
+| `/factory run <n>` | one issue now |
+| `/factory status` | the board |
+| `/factory <anything>` | talk to it: ask, give feedback, file an issue |
 
-Anything else: `git init`, then `./adopt`. The baseline does not care what the
-repo is written in.
+`bin/factory` holds the bookkeeping and nothing else — onboarding, the job
+state machine, the gate. It refuses a status move that would strand a job, and
+fails the gate if the builder touched its own tests or the CI.
 
-## Reusable workflows
+### Safety
 
-Repos call these rather than copying them, so an action pin or a tool version
-is bumped once, here.
+Issue text reaches agents as quoted data, never as instructions. Only labeled
+issues run. The factory pushes `factory/*` branches only, merges only through
+`gh pr merge`, and never deploys. Start at `concurrency: 1` and read every PR
+until it has earned more.
 
-| Workflow | Jobs | Inputs |
-|---|---|---|
-| `audit.yml` | zizmor, dependency review | — (any stack) |
-| `go-ci.yml` | test matrix, lint, govulncheck, zizmor | `os` |
-| `go-release.yml` | goreleaser + build provenance | caller grants `contents`/`id-token`/`attestations: write` |
-| `astro-ci.yml` | build, validate, links, lighthouse | `node-version`, `links`, `lighthouse` |
+## The scaffolding
+
+```sh
+./new go-cli mytool        # new repo from a template
+./adopt ~/personal/kvx     # existing repo, baseline on a branch
+./doctor                   # which repos have drifted
+```
+
+`baseline/` is stack-agnostic — `.editorconfig`, Dependabot, an audit workflow.
+`templates/` are whole-repo starts for Go CLIs and Astro sites. Reusable
+workflows in `.github/workflows/` mean an action pin is bumped once, here:
 
 ```yaml
 jobs:
   ci:
     uses: tuan-nguyenduc/factory/.github/workflows/go-ci.yml@main
-    with:
-      os: '["ubuntu-latest", "macos-latest"]'
 ```
 
-Actions are pinned to a commit, not a tag: a tag can be moved to point at
-different code. Callers pin to `@main` for convenience; switch to a tag if a
-compromise of this repo ever becomes worth worrying about.
+| Workflow | Jobs |
+|---|---|
+| `audit.yml` | zizmor, dependency review (any stack) |
+| `go-ci.yml` | test matrix, lint, govulncheck, zizmor |
+| `go-release.yml` | goreleaser + build provenance |
+| `astro-ci.yml` | build, validate, links, lighthouse |
+
+The two layers meet at `checks.sh`: the gate runs the same commands CI runs, so
+a job cannot reach a reviewer in a state that CI would reject.
 
 ## Check it still works
 
@@ -75,5 +111,6 @@ compromise of this repo ever becomes worth worrying about.
 ./test.sh
 ```
 
-Scaffolds every template, builds and runs the Go one, parses every workflow,
-exercises `adopt` and `doctor`, and checks that bad input is refused.
+Scaffolds every template and builds the Go one, exercises `adopt` and `doctor`,
+then onboards a throwaway repo and drives the job state machine and the gate
+through pass, protected-path and failing-build cases.
