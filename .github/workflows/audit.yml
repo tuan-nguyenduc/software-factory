@@ -1,0 +1,36 @@
+# Reusable audit for any repo, whatever the stack. Callers:
+#   jobs:
+#     audit:
+#       uses: tuan-nguyenduc/factory/.github/workflows/audit.yml@main
+name: audit
+
+on:
+  workflow_call:
+
+permissions:
+  contents: read
+
+jobs:
+  zizmor:
+    name: zizmor (workflow audit)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: zizmorcore/zizmor-action@53290badfa369cb0bf7ad16342cb62c2fa47ac7b # v0.8.0
+        with:
+          # No SARIF upload: keeps the whole workflow on contents:read.
+          advanced-security: false
+
+  dependency-review:
+    # Only a pull request has two commits to diff dependencies between.
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/dependency-review-action@bc41886e18ea39df68b1b1245f4184881938e050 # v4
+        with:
+          fail-on-severity: high

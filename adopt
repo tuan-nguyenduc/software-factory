@@ -1,0 +1,57 @@
+#!/usr/bin/env bash
+# Bring an existing repo onto the golden path: copy the baseline files it is
+# missing, on a branch, without touching anything that already exists.
+#   ./adopt ~/personal/kvx
+#   ./adopt --commit ~/personal/kvx
+# Re-running is safe: a file that is already there is left alone.
+set -euo pipefail
+
+FACTORY="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+BASELINE="$FACTORY/baseline"
+BRANCH="chore/adopt-factory-baseline"
+
+commit=false
+[ "${1:-}" = "--commit" ] && { commit=true; shift; }
+[ $# -eq 1 ] || { echo "usage: adopt [--commit] <repo-dir>" >&2; exit 2; }
+
+repo="$(cd "$1" && pwd)"
+[ -d "$repo/.git" ] || { echo "adopt: $repo is not a git repo" >&2; exit 1; }
+[ -z "$(git -C "$repo" status --porcelain)" ] || {
+  echo "adopt: $repo has uncommitted changes; commit or stash them first" >&2
+  exit 1
+}
+
+copied=()
+while IFS= read -r src; do
+  rel="${src#"$BASELINE"/}"
+  if [ -e "$repo/$rel" ]; then
+    echo "  keep  $rel (already there)"
+  else
+    mkdir -p "$repo/$(dirname "$rel")"
+    cp "$src" "$repo/$rel"
+    copied+=("$rel")
+    echo "  add   $rel"
+  fi
+done < <(find "$BASELINE" -type f)
+
+[ ${#copied[@]} -eq 0 ] && { echo "nothing to do; already on the baseline"; exit 0; }
+
+if $commit; then
+  git -C "$repo" checkout -q -b "$BRANCH"
+  git -C "$repo" add -- "${copied[@]}"
+  git -C "$repo" commit -q -m "chore: adopt the factory baseline
+
+$(printf '%s\n' "${copied[@]}" | sed 's/^/- /')"
+  echo
+  echo "  committed on $BRANCH; push it when you have looked:"
+  echo "    git -C $repo push -u origin $BRANCH"
+else
+  echo
+  echo "  left in the working tree, uncommitted. Review, then:"
+  echo "    ./adopt --commit $1"
+  echo "  or undo:  git -C $repo checkout -- . && git -C $repo clean -fd"
+fi
+
+echo
+echo "  CI is not wired automatically: replace the body of the repo's"
+echo "  .github/workflows/ci.yml with a 'uses:' call (see the factory README)."

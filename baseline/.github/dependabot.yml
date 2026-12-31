@@ -1,0 +1,11 @@
+version: 2
+updates:
+  # Every repo has workflows, so every repo gets this one. Add the language
+  # ecosystem (gomod, npm, ...) underneath as the repo acquires one.
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
+    groups:
+      actions:
+        patterns: ["*"]

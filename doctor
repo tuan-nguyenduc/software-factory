@@ -1,0 +1,58 @@
+#!/usr/bin/env bash
+# Audit repos against the golden path. Reads only; changes nothing.
+#   ./doctor                 # every git repo next to the factory
+#   ./doctor ~/personal/kvx  # just these
+set -uo pipefail
+
+OWNER="${FACTORY_OWNER:-tuan-nguyenduc}"
+FACTORY="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+
+if [ $# -gt 0 ]; then
+  repos=("$@")
+else
+  repos=()
+  for d in "$(dirname "$FACTORY")"/*/; do
+    [ -d "$d/.git" ] && [ "$(cd "$d" && pwd)" != "$FACTORY" ] && repos+=("${d%/}")
+  done
+fi
+
+findings=0
+say() { printf '    %-22s %s\n' "$1" "$2"; findings=$((findings + 1)); }
+
+for r in "${repos[@]}"; do
+  [ -d "$r" ] || { echo "doctor: no such directory: $r" >&2; continue; }
+  echo "$(basename "$r")"
+  wf="$r/.github/workflows"
+
+  for f in .editorconfig .github/dependabot.yml; do
+    [ -e "$r/$f" ] || say "missing" "$f  (./adopt adds it)"
+  done
+  [ -e "$r/LICENSE" ] || say "missing" "LICENSE"
+
+  if [ ! -d "$wf" ]; then
+    say "no CI" "nothing in .github/workflows"
+  else
+    # Third-party actions pinned to a tag: a tag can be moved to point at
+    # different code. Our own reusable workflows are exempt by convention.
+    unpinned=$(grep -rhoE 'uses:[[:space:]]*[^ ]+' "$wf" 2>/dev/null \
+      | sed -E 's/.*uses:[[:space:]]*//' \
+      | grep -v '^\./' | grep -v "^$OWNER/factory/" \
+      | grep -vE '@[0-9a-f]{40}$' | sort -u)
+    [ -n "$unpinned" ] && while read -r u; do
+      say "unpinned action" "$u"
+    done <<< "$unpinned"
+
+    # A checkout that leaves the token on disk lets any later step use it.
+    checkouts=$(grep -rc 'uses:.*actions/checkout' "$wf" 2>/dev/null | awk -F: '{s+=$2} END {print s+0}')
+    guarded=$(grep -rc 'persist-credentials:[[:space:]]*false' "$wf" 2>/dev/null | awk -F: '{s+=$2} END {print s+0}')
+    [ "$checkouts" -gt "$guarded" ] && \
+      say "token on disk" "$((checkouts - guarded)) of $checkouts checkouts lack persist-credentials: false"
+
+    grep -rq "$OWNER/factory/.github/workflows" "$wf" 2>/dev/null \
+      || say "own CI copy" "does not call the factory's reusable workflows"
+  fi
+
+  [ "$findings" -eq 0 ] && echo "    on the golden path"
+  findings=0
+  echo
+done

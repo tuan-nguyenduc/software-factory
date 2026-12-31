@@ -56,4 +56,38 @@ fi
 "$FACTORY/new" go-cli demo "$TMP/go-cli" 2> /dev/null && fail "overwrote an existing directory"
 ok "bad input refused"
 
+# adopt brings an existing repo onto the baseline without clobbering it.
+REPO="$TMP/existing"
+mkdir -p "$REPO"
+( cd "$REPO" && git init -q -b main \
+  && printf 'root = true\n# mine\n' > .editorconfig \
+  && echo x > README.md && git add -A && git commit -q -m init )
+
+"$FACTORY/adopt" --commit "$REPO" > /dev/null
+grep -q '# mine' "$REPO/.editorconfig" || fail "adopt clobbered an existing file"
+[ -f "$REPO/.github/dependabot.yml" ] || fail "adopt did not add the baseline"
+git -C "$REPO" rev-parse --abbrev-ref HEAD | grep -q adopt-factory || fail "adopt did not use a branch"
+"$FACTORY/adopt" "$REPO" | grep -q 'nothing to do' || fail "adopt is not idempotent"
+ok "adopt is additive, branched and idempotent"
+
+echo dirty > "$REPO/dirty.txt"
+"$FACTORY/adopt" "$REPO" 2> /dev/null && fail "adopt ran on a dirty tree"
+rm "$REPO/dirty.txt"
+ok "adopt refuses a dirty tree"
+
+# doctor reports drift, and stays quiet on a clean repo.
+BAD="$TMP/bad"
+mkdir -p "$BAD/.github/workflows"
+( cd "$BAD" && git init -q -b main && echo x > README.md && git add -A && git commit -q -m init )
+printf 'on: push\njobs:\n  a:\n    steps:\n      - uses: actions/checkout@v4\n' \
+  > "$BAD/.github/workflows/ci.yml"
+out="$("$FACTORY/doctor" "$BAD")"
+grep -q 'unpinned action' <<< "$out" || fail "doctor missed a tag-pinned action"
+grep -q 'token on disk'   <<< "$out" || fail "doctor missed an unguarded checkout"
+grep -q 'missing'         <<< "$out" || fail "doctor missed the baseline files"
+ok "doctor reports drift"
+
+"$FACTORY/doctor" "$TMP/go-cli" > /dev/null || fail "doctor errored on a scaffolded repo"
+ok "doctor runs clean on a scaffolded repo"
+
 echo "all good"
