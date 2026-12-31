@@ -1,0 +1,16 @@
+name: release
+
+on:
+  push:
+    tags: ["v*"]
+
+permissions:
+  contents: read
+
+jobs:
+  release:
+    permissions:
+      contents: write      # create the release, upload archives
+      id-token: write      # sign the provenance attestation
+      attestations: write
+    uses: tuan-nguyenduc/factory/.github/workflows/go-release.yml@main

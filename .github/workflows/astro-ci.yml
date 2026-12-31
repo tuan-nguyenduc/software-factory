@@ -1,0 +1,53 @@
+# Reusable CI for an Astro site. Callers:
+#   jobs:
+#     ci:
+#       uses: tuan-nguyenduc/factory/.github/workflows/astro-ci.yml@main
+#       with:
+#         links: true
+#         lighthouse: true
+name: astro-ci
+
+on:
+  workflow_call:
+    inputs:
+      node-version:
+        type: string
+        default: "24"
+      links:
+        description: Check the built HTML for dead links (needs lychee.toml).
+        type: boolean
+        default: false
+      lighthouse:
+        description: Run Lighthouse CI (needs lighthouserc.json).
+        type: boolean
+        default: false
+
+permissions: {}
+
+jobs:
+  quality:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: ${{ inputs.node-version }}
+          cache: npm
+      - run: npm ci
+      - run: npm run build
+      - run: npm run validate
+      - name: Check links
+        if: inputs.links
+        uses: lycheeverse/lychee-action@e7477775783ea5526144ba13e8db5eec57747ce8 # v2.9.0
+        with:
+          args: --config lychee.toml --root-dir ${{ github.workspace }}/dist dist
+          fail: true
+      - name: Lighthouse
+        if: inputs.lighthouse
+        uses: treosh/lighthouse-ci-action@f7fbad214a576787230bb9581f4137bc3cbef008 # 13.9.0
+        with:
+          configPath: ./lighthouserc.json

@@ -1,0 +1,51 @@
+#!/usr/bin/env bash
+# Scaffold a new project from a factory template.
+#   ./new go-cli mytool
+#   ./new astro-site mysite ~/personal/mysite
+# macOS sed (the -i '' form); this is a personal-machine script.
+set -euo pipefail
+
+OWNER="${FACTORY_OWNER:-tuan-nguyenduc}"
+FACTORY="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+TEMPLATES="$FACTORY/templates"
+
+usage() {
+  echo "usage: new <template> <name> [dir]"
+  echo "templates: $(ls "$TEMPLATES" | tr '\n' ' ')"
+}
+
+[ $# -ge 2 ] || { usage >&2; exit 2; }
+tpl=$1
+name=$2
+dest=${3:-"$(dirname "$FACTORY")/$name"}
+
+[ -d "$TEMPLATES/$tpl" ] || { echo "new: no such template: $tpl" >&2; usage >&2; exit 2; }
+
+# The name lands in a module path, a sed replacement and a filesystem path, so
+# it does not get to contain surprises.
+[[ $name =~ ^[a-z0-9][a-z0-9._-]*$ ]] || {
+  echo "new: name must match ^[a-z0-9][a-z0-9._-]*$ (got '$name')" >&2
+  exit 2
+}
+[ -e "$dest" ] && { echo "new: $dest already exists" >&2; exit 1; }
+
+cp -R "$TEMPLATES/$tpl" "$dest"
+
+# Paths first, depth-first so a renamed parent does not invalidate a child.
+find "$dest" -depth -name '*__NAME__*' | while read -r p; do
+  mv "$p" "$(dirname "$p")/$(basename "$p" | sed "s/__NAME__/$name/g")"
+done
+
+find "$dest" -type f -exec sed -i '' "s/__NAME__/$name/g; s/__OWNER__/$OWNER/g" {} +
+
+git -C "$dest" init -q -b main
+git -C "$dest" add -A
+git -C "$dest" commit -qm "chore: scaffold $name from factory/$tpl"
+
+cat <<EOF
+
+  $name ready at $dest
+
+  cd $dest
+  gh repo create $OWNER/$name --source=. --public --push
+EOF

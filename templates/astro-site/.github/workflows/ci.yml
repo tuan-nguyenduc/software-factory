@@ -1,0 +1,18 @@
+name: ci
+
+on:
+  pull_request:
+
+permissions: {}
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  ci:
+    uses: tuan-nguyenduc/factory/.github/workflows/astro-ci.yml@main
+    # links needs lychee.toml, lighthouse needs lighthouserc.json.
+    with:
+      links: false
+      lighthouse: false

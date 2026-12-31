@@ -1,0 +1,23 @@
+{
+  "name": "__NAME__",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=24"
+  },
+  "scripts": {
+    "dev": "astro dev",
+    "build": "astro check && astro build",
+    "preview": "astro preview",
+    "validate": "html-validate \"dist/**/*.html\""
+  },
+  "dependencies": {
+    "astro": "^7.5.4"
+  },
+  "devDependencies": {
+    "@astrojs/check": "^0.9.12",
+    "@types/node": "^26.6.12",
+    "html-validate": "^11.30.0",
+    "typescript": "^6.0.3"
+  }
+}
